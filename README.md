@@ -141,8 +141,13 @@ git push origin v1.0.0
 
 ---
 
-## Upstream, Releases & License
+## Upstream & Releases
 
 - **Releases:** [AudixDSP/webrtc-apm-builder Releases](https://github.com/AudixDSP/webrtc-apm-builder/releases)
 - **Upstream Engine:** [Sonora (WebRTC Audio Processing M145+ in Rust)](https://github.com/dignifiedquire/sonora)
-- **License:** 3-Clause BSD License
+- **Upstream License:** 3-Clause BSD License
+
+## License
+
+Build scripts, FFI wrapper, and CI workflows in this repository are licensed under the [MIT License](./LICENSE).  
+Upstream WebRTC APM / Sonora retain their original **BSD-3-Clause / MIT / Apache-2.0** licenses.
