@@ -1,0 +1,130 @@
+name: Release WebRTC Audio Processing Bundle
+
+run-name: Release ${{ inputs.tag || github.ref_name || 'manual-build' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows x64 DLL & Release
+    runs-on: windows-latest
+
+    steps:
+      # ── 0. Determine version tag ──────────────────────────────────────────
+      - name: Determine Version Tag
+        id: vars
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "Building release for tag: $TAG"
+
+      # ── 1. Checkout repository source ─────────────────────────────────────
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      # ── 2. Install Rust stable toolchain (MSVC) ───────────────────────────
+      - name: Setup Stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      # ── 3. Cache Cargo registry & build artifacts ─────────────────────────
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      # ── 4. Build the C-API shared library (DLL) ───────────────────────────
+      - name: Build C-API Shared Library
+        shell: bash
+        run: |
+          cargo build --release -p webrtc_audio_processing
+
+      # ── 5. Assemble the runtime package ───────────────────────────────────
+      - name: Assemble Runtime Package
+        shell: bash
+        run: |
+          mkdir -p dist/lib dist/include
+
+          # Locate build target directory
+          TARGET_DIR="target/release"
+          if [ ! -f "$TARGET_DIR/webrtc_audio_processing.dll" ] && [ -f "target/x86_64-pc-windows-msvc/release/webrtc_audio_processing.dll" ]; then
+            TARGET_DIR="target/x86_64-pc-windows-msvc/release"
+          fi
+          echo "Using build output from: $TARGET_DIR"
+
+          # 1. Collect Binaries and Import Libraries
+          cp "$TARGET_DIR/webrtc_audio_processing.dll" dist/lib/webrtc_audio_processing.dll
+          cp "$TARGET_DIR/webrtc_audio_processing.dll.lib" dist/lib/webrtc_audio_processing.lib 2>/dev/null || true
+          cp "$TARGET_DIR/webrtc_audio_processing.lib" dist/lib/webrtc_audio_processing.lib 2>/dev/null || true
+
+          # 2. Collect C Headers
+          if [ -f include/webrtc_audio_processing.h ]; then
+            cp include/webrtc_audio_processing.h dist/include/webrtc_audio_processing.h
+          elif [ -f webrtc_audio_processing.h ]; then
+            cp webrtc_audio_processing.h dist/include/webrtc_audio_processing.h
+          fi
+
+          # 3. Package Documentation
+          cat > dist/README.md << 'EOF'
+          # WebRTC Audio Processing Module (APM) — Windows x64 Native Bundle
+
+          Precompiled native C-API bundle for WebRTC Audio Processing Module.
+
+          Source: https://github.com/AudixDSP/webrtc-apm-builder
+
+          ## Contents
+
+          | Path | Description |
+          |---|---|
+          | `lib/webrtc_audio_processing.dll` | Standalone Windows x64 DLL |
+          | `lib/webrtc_audio_processing.lib` | Import library for MSVC / C/C++ linkers |
+          | `include/webrtc_audio_processing.h` | Complete C/C++ header declarations |
+          EOF
+
+          # 4. Create Archive & Checksums
+          cd dist
+          7z a -tzip ../webrtc-apm-windows-x64.zip *
+          cd ..
+          sha256sum webrtc-apm-windows-x64.zip > SHA256SUMS.txt
+
+          echo "--- Release artifacts created successfully ---"
+          ls -lh webrtc-apm-windows-x64.zip SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # ── 6. Publish GitHub Release ─────────────────────────────────────────
+      - name: Publish GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="${{ steps.vars.outputs.tag }}"
+          gh release create "$TAG" \
+            webrtc-apm-windows-x64.zip \
+            SHA256SUMS.txt \
+            --repo "${{ github.repository }}" \
+            --title "WebRTC Audio Processing ($TAG)" \
+            --notes "Precompiled native C-API bundle including shared library, import library, and C headers."

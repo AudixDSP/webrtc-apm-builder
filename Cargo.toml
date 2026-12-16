@@ -1,0 +1,25 @@
+[package]
+name = "webrtc_audio_processing"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.91"
+authors = ["WebRTC Audio Processing Contributors"]
+description = "WebRTC Audio Processing Module (APM) standalone C-FFI shared library"
+license = "BSD-3-Clause OR MIT OR Apache-2.0"
+repository = "https://github.com/webrtc-apm/webrtc-apm-builder"
+build = "build.rs"
+
+[lib]
+name = "webrtc_audio_processing"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+sonora = "0.2.0"
+
+[build-dependencies]
+cbindgen = "0.29"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

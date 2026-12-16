@@ -1,0 +1,23 @@
+# Rust / Cargo build outputs
+/target/
+Cargo.lock
+
+# Distribution & bundles
+/dist/
+*.tar.gz
+*.zip
+
+# Compiled binaries
+*.dll
+*.lib
+*.exp
+*.pdb
+
+# Python caches
+__pycache__/
+*.pyc
+
+# IDEs
+.idea/
+.vscode/
+*.swp
